@@ -170,3 +170,23 @@ test("the Christmas switch on the title screen turns it on and off, and is remem
   await expect(page.locator("#title-tag")).toBeHidden();
   expect(await page.evaluate(() => document.body.dataset.theme)).toBeUndefined();
 });
+
+// The Toy Box button sits in the top-left corner with nothing on top of it.
+async function toyboxInCorner(page) {
+  const link = page.locator("#toybox");
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", "https://toybox-games.vercel.app");
+  const box = await link.boundingBox();
+  expect(box.x).toBeLessThan(40);
+  expect(box.y).toBeLessThan(40);
+  const onTop = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("#toybox"),
+    [box.x + box.width / 2, box.y + box.height / 2]);
+  expect(onTop).toBe(true);
+}
+
+test("the Toy Box button is in the top-left corner on the title and while playing", async ({ page }) => {
+  await page.goto("/?christmas=0");
+  await toyboxInCorner(page);
+  await play(page);
+  await toyboxInCorner(page);
+});
