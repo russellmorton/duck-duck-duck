@@ -20,7 +20,7 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 let best = cleanBest(saved.best);
 let muted = saved.muted === true;
-let merryChoice = typeof saved.christmas === "boolean" ? saved.christmas : null;   // the Christmas switch, once used
+let merryChoice = typeof saved.christmas === "boolean" ? saved.christmas : null;   // the theme chooser: unset is Auto
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ best, muted, christmas: merryChoice ?? undefined })); } catch {} }
 
 // What floats down the river comes from a seeded random when the address has ?seed=, so a run can be
@@ -28,7 +28,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify({ best, muted, 
 const seed = Number(new URLSearchParams(location.search).get("seed"));
 const rnd = Number.isInteger(seed) && seed > 0 ? seeded(seed) : Math.random;
 
-// 12 November to Twelfth Night, or with the Christmas switch or ?christmas=1, the river goes
+// 12 November to Twelfth Night, or with Christmas picked on the title screen or ?christmas=1, the river goes
 // Christmassy (see season.js).
 let xmas;
 function setXmas(on) {
@@ -40,7 +40,6 @@ function setXmas(on) {
   $("title-tag").hidden = !on;
   $("results-title").textContent = on ? "Ho ho ho!" : "Hooray!";
   $("river").setAttribute("aria-label", on ? "A little duck in a Santa hat swimming down a snowy river" : "A little duck swimming down a river");
-  $("merry").setAttribute("aria-pressed", String(on));
 }
 setXmas(christmas(new Date(), location.search, merryChoice));
 
@@ -482,11 +481,44 @@ function renderTitle() {
 }
 renderTitle();
 
-// The grown-ups' Christmas switch, on the title screen only, so it never changes mid-swim.
-$("merry").addEventListener("click", e => {
-  e.stopPropagation();   // not a tap to start
-  merryChoice = !xmas;
-  setXmas(merryChoice);
+// The grown-ups' theme chooser: one pick from Auto (goes by the date), Everyday, Halloween and Christmas.
+function themePicker(el, value, onPick) {
+  const opts = [...el.querySelectorAll("[data-theme]")];
+  const show = v => opts.forEach(b => {
+    const on = b.dataset.theme === v;
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  const pick = b => {
+    if (b.getAttribute("aria-checked") === "true") return;
+    // a pick beats ?halloween= and ?christmas= in the address from now on
+    const url = new URL(location.href);
+    url.searchParams.delete("halloween"); url.searchParams.delete("christmas");
+    history.replaceState(history.state, "", url);
+    show(b.dataset.theme); onPick(b.dataset.theme);
+  };
+  for (const type of ["pointerdown", "touchstart", "mousedown"]) el.addEventListener(type, e => e.stopPropagation());
+  el.addEventListener("click", e => {
+    e.stopPropagation();   // not a tap to start
+    const b = e.target.closest("[data-theme]");
+    if (b) pick(b);
+  });
+  el.addEventListener("keydown", e => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();
+    if (!step) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = opts.findIndex(b => b.getAttribute("aria-checked") === "true");
+    const b = opts[(i + step + opts.length) % opts.length];
+    pick(b); b.focus();
+  });
+  show(value);
+  return show;
+}
+// On the title screen only, so it never changes mid-swim.
+themePicker($("theme-pick"), merryChoice === true ? "christmas" : merryChoice === false ? "everyday" : "auto", theme => {
+  merryChoice = { auto: null, everyday: false, christmas: true }[theme];
+  setXmas(christmas(new Date(), location.search, merryChoice));
   save();
   renderTitle();
 });
