@@ -1,6 +1,6 @@
 // The Christmas theme: snow on the banks, Christmas trees, presents and snowmen, a Santa hat on the
 // duck, sleigh bells, and falling snow. It comes on by itself from 12 November to 6 January. The
-// grown-ups' Christmas switch on the title screen (choice, remembered) beats the date, and
+// grown-ups' theme chooser on the title screen (Everyday or Christmas, remembered) beats the date, and
 // ?christmas=1 or ?christmas=0 in the address beats both.
 
 export function christmas(date, search = "", choice = null) {

@@ -131,6 +131,33 @@ test("nothing spills off the side of the screen", async ({ page }) => {
   expect(stats.x + stats.width).toBeLessThan(right.x);
 });
 
+test("the theme chooser picks Auto, Everyday or Christmas, and is remembered", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 12, 10, 0));   // December: Christmas by the date
+  await page.goto("/");
+  const radio = name => page.getByRole("radio", { name });
+  const theme = () => page.evaluate(() => document.body.dataset.theme ?? "");
+  await expect(radio("Auto")).toBeChecked();
+  await expect.poll(theme).toBe("christmas");
+
+  await radio("Everyday").click();
+  await expect(radio("Everyday")).toBeChecked();
+  await expect.poll(theme).toBe("");
+  await expect(page.locator("#title-screen")).toBeVisible();   // picking isn't a tap to start
+  await page.reload();
+  await expect(radio("Everyday")).toBeChecked();
+  await expect.poll(theme).toBe("");
+
+  await radio("Auto").click();
+  await expect.poll(theme).toBe("christmas");
+  await page.clock.setFixedTime(new Date(2026, 4, 12, 10, 0));   // May
+  await page.reload();
+  await expect.poll(theme).toBe("");
+  await radio("Christmas").click();
+  await expect.poll(theme).toBe("christmas");
+  await play(page, 1, "");
+  expect(await page.evaluate(() => document.body.dataset.theme)).toBe("christmas");
+});
+
 test("the Christmas theme: snow, a Santa hat and ho ho ho", async ({ page }) => {
   await page.goto("/?christmas=0");
   await expect(page.locator("#title-tag")).toBeHidden();
@@ -149,24 +176,24 @@ test("the Christmas theme: snow, a Santa hat and ho ho ho", async ({ page }) => 
   await expect(page.locator("#title-tag")).toHaveText("Merry Christmas!");
 });
 
-test("the Christmas switch on the title screen turns it on and off, and is remembered", async ({ page }) => {
+test("picking Christmas on the title screen turns it on in July, and is remembered", async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 6, 4, 10, 0));   // July
   await page.goto("/");
-  const toggle = page.getByRole("button", { name: "Christmas" });
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  const pick = page.getByRole("radio", { name: "Christmas" });
+  await expect(pick).not.toBeChecked();
   await expect(page.locator("#title-tag")).toBeHidden();
 
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await pick.click();
+  await expect(pick).toBeChecked();
   await expect(page.locator("#title-tag")).toBeVisible();
-  await expect.poll(() => state(page)).toBe("title");   // the switch isn't a tap to start
+  await expect.poll(() => state(page)).toBe("title");   // picking isn't a tap to start
   await page.reload();
-  await expect(page.getByRole("button", { name: "Christmas" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "Christmas" })).toBeChecked();
   await page.locator("#title-screen").click();
   await expect(page.locator("#caption")).toHaveText("Duck, duck, duck! Ho ho ho!");
 
   await page.reload();
-  await page.getByRole("button", { name: "Christmas" }).click();
+  await page.getByRole("radio", { name: "Everyday" }).click();
   await expect(page.locator("#title-tag")).toBeHidden();
   expect(await page.evaluate(() => document.body.dataset.theme)).toBeUndefined();
 });
