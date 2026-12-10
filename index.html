@@ -153,6 +153,17 @@ body[data-theme="christmas"] .card { border-color: #e8312f; box-shadow: 0 8px 0 
 .theme-pick button[aria-checked="true"] { background: #ffd23f; color: #1d2b4f; box-shadow: inset 0 0 0 2px #1d2b4f; }
 .theme-pick button:focus-visible { outline: 3px solid #2e8ae6; outline-offset: 2px; }
 @media (max-width: 380px) { .theme-pick button { min-width: 58px; padding-inline: 5px; font-size: 12px; } }
+/* Theme button (top right, while playing): opens the same theme chooser in a pop-up so grown-ups can switch mid-game */
+#theme-btn svg { width: 28px; height: 28px; }
+#theme-btn[aria-expanded="true"] { box-shadow: inset 0 0 0 3px #1d2b4f; }
+.theme-pop {
+  position: fixed; z-index: 20;
+  top: calc(env(safe-area-inset-top, 0px) + 66px); right: calc(env(safe-area-inset-right, 0px) + 8px);
+  max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px 10px 12px; text-align: center;
+  background: #fff; border: 3px solid #1d2b4f; border-radius: 22px; box-shadow: 0 6px 0 rgba(0,0,0,.18);
+}
+.theme-pop-title { margin: 0 0 6px; font-weight: 800; font-size: 15px; color: #1d2b4f; }
+.theme-pop .theme-pick, .theme-pop #theme-pick { margin: 0; box-shadow: none; }
 </style>
 </head>
 <body>
@@ -177,6 +188,7 @@ body[data-theme="christmas"] .card { border-color: #e8312f; box-shadow: 0 8px 0 
     </ol>
   </div>
   <div class="btns">
+    <button class="icon-btn" id="theme-btn" aria-label="Theme" title="Theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-pop" hidden></button>
     <button class="icon-btn" id="mute" aria-label="Sound on" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
     </button>
@@ -185,6 +197,7 @@ body[data-theme="christmas"] .card { border-color: #e8312f; box-shadow: 0 8px 0 
     </button>
   </div>
 </header>
+<div class="theme-pop" id="theme-pop" hidden><p class="theme-pop-title" aria-hidden="true">Theme</p></div>
 
 <p class="caption" id="caption" aria-live="polite"></p>
 
