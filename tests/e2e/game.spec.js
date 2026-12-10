@@ -217,3 +217,38 @@ test("the Toy Box button is in the top-left corner on the title and while playin
   await play(page);
   await toyboxInCorner(page);
 });
+
+test("while playing, the theme button switches theme without leaving the game", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 6, 20, 10, 0));   // July: everyday by the date
+  await page.goto("/?seed=1");
+  const btn = page.locator("#theme-btn"), pop = page.locator("#theme-pop");
+  const merry = () => page.evaluate(() => document.body.dataset.theme === "christmas");
+  await expect(btn).toBeHidden();   // the title screen has the chooser itself
+  await page.locator("#title-screen").click();
+  await expect(page.locator("#title-screen")).toBeHidden();
+  await expect(btn).toBeVisible();
+  await btn.click();
+  await expect(pop).toBeVisible();
+  await expect(btn).toHaveAttribute("aria-expanded", "true");
+  const box = await pop.boundingBox(), pickBox = await page.locator("#theme-pick").boundingBox();
+  expect(pickBox.y).toBeGreaterThan(box.y);   // the chooser shows in the pop-up
+  expect(pickBox.y + pickBox.height).toBeLessThan(box.y + box.height);
+  await pop.getByRole("radio", { name: "Christmas" }).click();
+  await expect(pop).toBeHidden();
+  expect(await page.evaluate(() => document.querySelector("#theme-btn svg").outerHTML ===
+    document.querySelector('#theme-pick [data-theme="christmas"] svg').outerHTML)).toBe(true);   // the button shows the look that's on
+  expect(await merry()).toBe(true);
+  await expect(page.locator("#title-screen")).toBeHidden();   // still playing
+  // a tap elsewhere or Esc closes it without picking
+  await btn.click();
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+  await btn.click();
+  await expect(pop).toBeVisible();
+  await page.mouse.click(20, (page.viewportSize().height) / 2);
+  await expect(pop).toBeHidden();
+  expect(await merry()).toBe(true);
+  // and it's remembered
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Christmas" })).toBeChecked();
+});

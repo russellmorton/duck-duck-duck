@@ -515,13 +515,55 @@ function themePicker(el, value, onPick) {
   show(value);
   return show;
 }
-// On the title screen only, so it never changes mid-swim.
+// The theme button (top right, while playing) opens the same theme chooser in a pop-up, so grown-ups can switch
+// mid-game. It shows the look that's on; a pick, a tap elsewhere or Esc closes it. playing(true) moves the chooser
+// off the title screen into the pop-up, playing(false) puts it back.
+function themeButton(btn, pop, pick, look) {
+  const home = pick.parentNode, next = pick.nextSibling;
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  const show = () => {
+    const svg = pick.querySelector(`[data-theme="${look()}"]`)?.querySelector('svg');
+    if (svg) btn.replaceChildren(svg.cloneNode(true));
+  };
+  for (const el of [btn, pop]) {
+    for (const type of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup']) {
+      el.addEventListener(type, e => e.stopPropagation());
+    }
+  }
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const open = pop.hidden;
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) pick.querySelector('[aria-checked="true"]').focus();
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(); btn.focus(); }
+  }, true);
+  show();
+  return {
+    show,
+    picked() { show(); if (!btn.hidden) { close(); btn.focus(); } },
+    playing(on) {
+      close();
+      btn.hidden = !on;
+      if (on) { pop.append(pick); pick.hidden = false; }
+      else home.insertBefore(pick, next && next.parentNode === home ? next : null);
+    },
+  };
+}
+// On the title screen, and from the theme button while playing.
 themePicker($("theme-pick"), merryChoice === true ? "christmas" : merryChoice === false ? "everyday" : "auto", theme => {
   merryChoice = { auto: null, everyday: false, christmas: true }[theme];
   setXmas(christmas(new Date(), location.search, merryChoice));
   save();
   renderTitle();
+  themeBtn.picked();
 });
+const themeBtn = themeButton($("theme-btn"), $("theme-pop"), $("theme-pick"), () => (xmas ? "christmas" : "everyday"));
 if (best) { $("title-best").hidden = false; $("title-best-n").textContent = best; }
 
 let lock;
@@ -532,6 +574,7 @@ function start() {
   if (state !== "title") return;
   audio();
   $("title-screen").hidden = true;
+  themeBtn.playing(true);
   wake();
   cv.focus({ preventScroll: true });
   go();
