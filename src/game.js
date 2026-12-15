@@ -1,8 +1,8 @@
 import {
   LANES, LIVES, AIR, STEER, DUCK_MIN, DUCK_MAX, river, pace, row, bumps, onRamp, score, cleanBest, seeded,
 } from "./river.js";
-import { drawRiver, drawThing, drawDuck, drawStar, drawSnow, setChristmas } from "./draw.js";
-import { christmas } from "./season.js";
+import { drawRiver, drawThing, drawDuck, drawStar, drawSnow, drawLeaves, setLook } from "./draw.js";
+import { theme } from "./season.js";
 
 const $ = id => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -20,28 +20,32 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 let best = cleanBest(saved.best);
 let muted = saved.muted === true;
-let merryChoice = typeof saved.christmas === "boolean" ? saved.christmas : null;   // the theme chooser: unset is Auto
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ best, muted, christmas: merryChoice ?? undefined })); } catch {} }
+// The theme chooser: "everyday", "halloween" or "christmas", or unset for Auto. (It used to be christmas: true/false.)
+let choice = ["everyday", "halloween", "christmas"].includes(saved.theme) ? saved.theme
+  : saved.christmas === true ? "christmas" : saved.christmas === false ? "everyday" : null;
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ best, muted, theme: choice ?? undefined })); } catch {} }
 
 // What floats down the river comes from a seeded random when the address has ?seed=, so a run can be
 // replayed (the browser tests use this). Splashes and sparkles stay random either way.
 const seed = Number(new URLSearchParams(location.search).get("seed"));
 const rnd = Number.isInteger(seed) && seed > 0 ? seeded(seed) : Math.random;
 
-// 12 November to Twelfth Night, or with Christmas picked on the title screen or ?christmas=1, the river goes
-// Christmassy (see season.js).
-let xmas;
-function setXmas(on) {
-  xmas = on;
-  setChristmas(on);
-  if (on) document.body.dataset.theme = "christmas"; else delete document.body.dataset.theme;
-  document.querySelector('meta[name="theme-color"]').content = on ? "#eef6fb" : "#74c14d";
-  document.querySelector('link[rel="icon"]').href = on ? "favicon-christmas.svg" : "favicon.svg";
-  $("title-tag").hidden = !on;
-  $("results-title").textContent = on ? "Ho ho ho!" : "Hooray!";
-  $("river").setAttribute("aria-label", on ? "A little duck in a Santa hat swimming down a snowy river" : "A little duck swimming down a river");
+// 12 November to Twelfth Night the river goes Christmassy, and in October it goes Halloween, unless the
+// title screen's chooser or the address says otherwise (see season.js).
+let look, xmas, spooky;
+function setTheme(id) {
+  look = id; xmas = id === "christmas"; spooky = id === "halloween";
+  setLook(id);
+  if (id === "everyday") delete document.body.dataset.theme; else document.body.dataset.theme = id;
+  document.querySelector('meta[name="theme-color"]').content = { christmas: "#eef6fb", halloween: "#8a9d45" }[id] || "#74c14d";
+  document.querySelector('link[rel="icon"]').href = xmas ? "favicon-christmas.svg" : "favicon.svg";
+  $("title-tag").hidden = id === "everyday";
+  $("title-tag").textContent = spooky ? "Happy Halloween!" : "Merry Christmas!";
+  $("results-title").textContent = xmas ? "Ho ho ho!" : spooky ? "Boo! Hooray!" : "Hooray!";
+  $("river").setAttribute("aria-label", xmas ? "A little duck in a Santa hat swimming down a snowy river"
+    : spooky ? "A little duck in a witch's hat swimming down an autumn river" : "A little duck swimming down a river");
 }
-setXmas(christmas(new Date(), location.search, merryChoice));
+setTheme(theme(new Date(), location.search, choice));
 
 // ---------- state ----------
 // title → swim → over (no hearts left; the river slows to a stop) → done (the score card) → swim again
@@ -124,6 +128,19 @@ function bells(t0 = 0, n = 8) {
     hiss(.06, 7000, "highpass", .05, t);
   }
 }
+// A friendly ghostly "oooo": a soft wobbly slide between notes of C major pentatonic, for Halloween.
+function ooo(t0 = 0, from = 392, to = 330, dur = .7) {
+  const a = audio(); if (!a || muted) return;
+  const o = a.createOscillator(), lfo = a.createOscillator(), lg = a.createGain(), g = a.createGain(), t = a.currentTime + t0;
+  o.type = "triangle";
+  o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur * .9);
+  lfo.frequency.value = 6; lg.gain.value = from * .025;
+  lfo.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(.13, t + .12);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); lfo.start(t); o.stop(t + dur + .05); lfo.stop(t + dur + .05);
+}
 // An original little tune for the end of a swim, and a bigger one for a best score.
 function jingle() {
   [[523, 0], [659, .14], [784, .28], [659, .42], [784, .56], [1047, .76]].forEach(([f, d], i, n) => tone(f, d, i === n.length - 1 ? .6 : .16, "triangle", .14));
@@ -169,7 +186,8 @@ function splash(x, y, n = 14) {
   parts.push({ k: "ring", x, y, r: L.u * .2, life: .7 });
 }
 function sparkle(x, y, n, spread = 1) {
-  const cols = xmas ? ["#e8312f", "#2f8a3e", "#ffd23f", "#ffffff", "#ff6b9d"] : ["#ffd23f", "#ff6b9d", "#7ddc5a", "#4fc3ff", "#ffffff"];
+  const cols = xmas ? ["#e8312f", "#2f8a3e", "#ffd23f", "#ffffff", "#ff6b9d"] : spooky ? ["#ff8a1f", "#9b5de5", "#7ddc5a", "#ffffff", "#ffd23f"]
+    : ["#ffd23f", "#ff6b9d", "#7ddc5a", "#4fc3ff", "#ffffff"];
   for (let i = 0; i < n; i++) {
     const a = Math.random() * TAU, v = (120 + Math.random() * 220) * spread;
     parts.push({ k: "star", x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, r: 5 + Math.random() * 6, rot: Math.random() * TAU, col: cols[i % cols.length], life: 1.2 });
@@ -280,6 +298,7 @@ function bump(o) {
 function milestone(m) {
   sfx.ding();
   if (xmas) bells(.1, 6);
+  if (spooky) ooo(.15, 523, 440, .5);
   sparkle(sx(duck.x), L.duckY - L.u * .6, 14, .7);
   say(`${m} metres!`);
 }
@@ -345,12 +364,13 @@ function results() {
   setTimeout(() => { again.disabled = false; again.focus({ preventScroll: true }); }, 1000);
   jingle();
   if (xmas) bells(.7, 10);
+  if (spooky) { ooo(.9, 392, 330); ooo(1.5, 440, 392); }
   if (isBest) {
     fanfare();
     for (let i = 0; i < 5; i++) setTimeout(() => sparkle(L.W * (.15 + Math.random() * .7), L.H * (.2 + Math.random() * .3), 18), 300 + i * 300);
   }
-  const cheer = xmas ? "Ho ho ho!" : "Hooray!";
-  say(`${cheer} You swam ${m} metres and did ${plural(jumps, "jump")}!${isBest ? " That's your best ever!" : ""}${xmas ? " Merry Christmas!" : ""}`);
+  const cheer = xmas ? "Ho ho ho!" : spooky ? "Boo! Hooray!" : "Hooray!";
+  say(`${cheer} You swam ${m} metres and did ${plural(jumps, "jump")}!${isBest ? " That's your best ever!" : ""}${xmas ? " Merry Christmas!" : spooky ? " Happy Halloween!" : ""}`);
 }
 
 function go() {
@@ -358,7 +378,8 @@ function go() {
   setState("swim");
   sfx.quacks();
   if (xmas) bells(.6);
-  say(xmas ? "Duck, duck, duck! Ho ho ho!" : "Duck, duck, duck! Off we go!");
+  if (spooky) ooo(.65, 392, 262, .9);
+  say(xmas ? "Duck, duck, duck! Ho ho ho!" : spooky ? "Duck, duck, duck! Trick or treat!" : "Duck, duck, duck! Off we go!");
 }
 
 // ---------- input ----------
@@ -419,6 +440,7 @@ function draw() {
   if (duck.hurt > 0) dizzy(x, L.duckY - L.u * .3);
   drawParts(false);
   if (xmas && !reduce) drawSnow(c, L.W, L.H, T);
+  if (spooky && !reduce) drawLeaves(c, L.W, L.H, T);
   if (state === "swim" && !steered) arrows(x);
 }
 
@@ -474,7 +496,8 @@ setState("title");
 
 // ---------- title and buttons ----------
 function renderTitle() {
-  const titleCols = xmas ? ["#e8312f", "#ffd93b", "#3fae4f", "#ffffff"] : ["#ffd93b", "#ff9a2e", "#4fc3ff", "#ff6b9d"];
+  const titleCols = xmas ? ["#e8312f", "#ffd93b", "#3fae4f", "#ffffff"] : spooky ? ["#ff8a1f", "#b48cff", "#ffd93b", "#7ddc5a"]
+    : ["#ffd93b", "#ff9a2e", "#4fc3ff", "#ff6b9d"];
   $("title").innerHTML = ["Duck", "Duck", "Duck"].map((word, j) => `<span class="word">${
     [...word].map((ch, i) => `<span aria-hidden="true" style="color:${titleCols[(i + j) % titleCols.length]};--i:${i + j * 4}">${ch}</span>`).join("")
   }</span>`).join(" ");
@@ -556,14 +579,14 @@ function themeButton(btn, pop, pick, look) {
   };
 }
 // On the title screen, and from the theme button while playing.
-themePicker($("theme-pick"), merryChoice === true ? "christmas" : merryChoice === false ? "everyday" : "auto", theme => {
-  merryChoice = { auto: null, everyday: false, christmas: true }[theme];
-  setXmas(christmas(new Date(), location.search, merryChoice));
+themePicker($("theme-pick"), choice ?? "auto", picked => {
+  choice = picked === "auto" ? null : picked;
+  setTheme(theme(new Date(), location.search, choice));
   save();
   renderTitle();
   themeBtn.picked();
 });
-const themeBtn = themeButton($("theme-btn"), $("theme-pop"), $("theme-pick"), () => (xmas ? "christmas" : "everyday"));
+const themeBtn = themeButton($("theme-btn"), $("theme-pop"), $("theme-pick"), () => look);
 if (best) { $("title-best").hidden = false; $("title-best-n").textContent = best; }
 
 let lock;

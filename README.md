@@ -19,11 +19,13 @@ Made for little hands:
 - Everything spoken also shows in a caption at the bottom. Every 100 metres gets a ding and a cheer.
 - The buttons for grown-ups are sound on/off and full screen. The best score and the sound setting are remembered in the browser. The screen is kept awake while playing.
 
-## Christmas
+## Christmas and Halloween
 
 From 12 November (the day after Remembrance Day) to 6 January the river goes Christmassy. The banks are snowy, with Christmas trees, presents, snowmen and candy canes. The rocks and logs have snow on them, and the ramps have candy-striped tops. The duck and the hippos wear Santa hats, and snow falls (but not when the device asks for reduced motion). Sleigh bells jingle when a swim starts, at every 100 metres and on the score card, and the duck says "Ho ho ho!". The game plays the same either way.
 
-Grown-ups can pick **Auto** (by the date), **Everyday** or **Christmas** in the theme chooser on the title screen, or mid-game from the theme button with the other buttons in the top-right corner, which is remembered. `?christmas=1` or `?christmas=0` in the address overrides both.
+All through October it goes Halloween: an autumn river with orange and red trees, jack-o'-lanterns, friendly ghosts and wrapped sweets on the banks. The rocks have fallen leaves on them, each log has a pumpkin, and the ramps have orange-and-purple tops. The duck and the hippos wear witch's hats, and autumn leaves drift down (but not when the device asks for reduced motion). A friendly ghostly "oooo" plays when a swim starts, at every 100 metres and on the score card, and the duck says "Trick or treat!".
+
+Grown-ups can pick **Auto** (by the date), **Everyday**, **Halloween** or **Christmas** in the theme chooser on the title screen, or mid-game from the theme button with the other buttons in the top-right corner, which is remembered. `?christmas=1` or `?halloween=1` in the address overrides both, and `?christmas=0` or `?halloween=0` turns that theme off.
 
 ## Controls
 
@@ -39,7 +41,7 @@ npm install
 npm start          # http://localhost:4173
 ```
 
-Add `?seed=<number>` to the address to send the same rocks, logs, hippos and ramps down the river every time. The browser tests use this, along with `?christmas=0` so they pass at Christmas too.
+Add `?seed=<number>` to the address to send the same rocks, logs, hippos and ramps down the river every time. The browser tests use this, along with `?christmas=0&halloween=0` so they pass at Christmas and Halloween too.
 
 ## Tests
 
@@ -53,8 +55,8 @@ npm test           # both
 
 - `index.html`: markup and styles
 - `src/river.js`: the rules (where the river sits, how fast it goes, what floats down it, what counts as a bump, the score)
-- `src/draw.js`: canvas drawings of the river and banks, the duck, rocks, logs, hippos and ramps, and their Christmas versions
-- `src/season.js`: when the Christmas theme is on
+- `src/draw.js`: canvas drawings of the river and banks, the duck, rocks, logs, hippos and ramps, and their Christmas and Halloween versions
+- `src/season.js`: when the Christmas and Halloween themes are on
 - `src/game.js`: everything else, including steering, jumps, bumps, sound, voice, the score card and the buttons
 
 ## Deploying

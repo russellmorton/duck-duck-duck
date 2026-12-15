@@ -12,9 +12,9 @@ const state = page => page.evaluate(() => document.body.dataset.state);
 const duckX = page => page.locator("#river").evaluate(el => Number(el.dataset.duck));
 const num = async loc => Number((await loc.textContent()).match(/\d+/)[0]);
 
-// christmas=0 keeps the plain river even at Christmas, so these tests pass all year round.
+// christmas=0&halloween=0 keeps the plain river even at Christmas and Halloween, so these tests pass all year round.
 // The seed makes the same things float down the river every time.
-async function play(page, seed = 1, theme = "christmas=0") {
+async function play(page, seed = 1, theme = "christmas=0&halloween=0") {
   await page.goto(`/?seed=${seed}&${theme}`);
   await page.locator("#title-screen").click();
   await expect(page.locator("#title-screen")).toBeHidden();
@@ -22,7 +22,7 @@ async function play(page, seed = 1, theme = "christmas=0") {
 }
 
 test("the title shows until you tap, then the duck sets off", async ({ page }) => {
-  await page.goto("/?christmas=0");
+  await page.goto("/?christmas=0&halloween=0");
   await expect(page.locator("#title")).toHaveAttribute("aria-label", "Duck Duck Duck");
   await expect.poll(() => state(page)).toBe("title");
   await expect(page.locator("#title-best")).toBeHidden();
@@ -105,7 +105,7 @@ test("three bumps end the swim, the score adds up, and you can go again", async 
 });
 
 test("sound can be turned off, and stays off", async ({ page }) => {
-  await page.goto("/?christmas=0");
+  await page.goto("/?christmas=0&halloween=0");
   const mute = page.locator("#mute");
   await expect(mute).toHaveAttribute("aria-pressed", "false");
   await mute.click();
@@ -116,7 +116,7 @@ test("sound can be turned off, and stays off", async ({ page }) => {
 });
 
 test("Enter starts the game from the title", async ({ page }) => {
-  await page.goto("/?christmas=0");
+  await page.goto("/?christmas=0&halloween=0");
   await page.keyboard.press("Enter");
   await expect.poll(() => state(page)).toBe("swim");
 });
@@ -129,6 +129,31 @@ test("nothing spills off the side of the screen", async ({ page }) => {
   expect(right.x + right.width).toBeLessThanOrEqual(hud.width);
   const stats = await page.locator(".pills").boundingBox();
   expect(stats.x + stats.width).toBeLessThan(right.x);
+});
+
+test("the Halloween theme: an autumn river, a witch's hat and trick or treat", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 9, 20, 10, 0));   // October: Halloween by the date
+  await page.goto("/");
+  await expect(page.getByRole("radio", { name: "Auto" })).toBeChecked();
+  expect(await page.evaluate(() => document.body.dataset.theme)).toBe("halloween");
+  await expect(page.locator("#title-tag")).toHaveText("Happy Halloween!");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#8a9d45");
+
+  await play(page, 1, "halloween=1");
+  await expect(page.locator("#river")).toHaveAttribute("aria-label", /witch's hat/);
+  await expect(page.locator("#caption")).toHaveText("Duck, duck, duck! Trick or treat!");
+  await expect(page.locator("#results-title")).toHaveText("Boo! Hooray!");
+  // the game itself plays just the same
+  await expect(page.locator("#jumps")).toHaveText("1", { timeout: 8000 });
+
+  // picked in July, it's remembered
+  await page.clock.setFixedTime(new Date(2026, 6, 4, 10, 0));
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Halloween" }).click();
+  expect(await page.evaluate(() => document.body.dataset.theme)).toBe("halloween");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Halloween" })).toBeChecked();
+  expect(await page.evaluate(() => document.body.dataset.theme)).toBe("halloween");
 });
 
 test("the theme chooser picks Auto, Everyday or Christmas, and is remembered", async ({ page }) => {
@@ -159,7 +184,7 @@ test("the theme chooser picks Auto, Everyday or Christmas, and is remembered", a
 });
 
 test("the Christmas theme: snow, a Santa hat and ho ho ho", async ({ page }) => {
-  await page.goto("/?christmas=0");
+  await page.goto("/?christmas=0&halloween=0");
   await expect(page.locator("#title-tag")).toBeHidden();
   expect(await page.evaluate(() => document.body.dataset.theme)).toBeUndefined();
 
@@ -212,7 +237,7 @@ async function toyboxInCorner(page) {
 }
 
 test("the Toy Box button is in the top-left corner on the title and while playing", async ({ page }) => {
-  await page.goto("/?christmas=0");
+  await page.goto("/?christmas=0&halloween=0");
   await toyboxInCorner(page);
   await play(page);
   await toyboxInCorner(page);
